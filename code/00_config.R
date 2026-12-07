@@ -1,6 +1,7 @@
 # --- 1. System arguments
 Sys.setenv(HDF5_USE_FILE_LOCKING="FALSE") # to be able to open .nc
-Sys.setenv(RETICULATE_PYTHON = ".virtualenvs/r-reticulate/bin/python")
+# Keep RETICULATE_PYTHON if it is already set (e.g. in ~/.Renviron), otherwise use the default virtualenv
+if(Sys.getenv("RETICULATE_PYTHON") == ""){Sys.setenv(RETICULATE_PYTHON = ".virtualenvs/r-reticulate/bin/python")}
 library(reticulate) # reload reticulate to make sure the path is correct
 
 # --- 2. R Packages

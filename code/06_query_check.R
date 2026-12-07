@@ -139,7 +139,7 @@ query_check <- function(FOLDER_NAME = NULL,
     cor_to_keep <- sapply(1:max(features_group), function(i){
       tmp <- univ_feature_check %>%
         dplyr::filter(varname %in% names(features_group[features_group == i])) %>%
-        dplyr::arrange(dplyr::desc(max(c(mutual_information, spearman)))) %>%
+        dplyr::arrange(dplyr::desc(pmax(mutual_information, spearman))) %>%
         dplyr::select(varname) %>% .[,1]
       tmp[1]
     })

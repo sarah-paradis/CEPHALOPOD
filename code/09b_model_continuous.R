@@ -32,7 +32,14 @@ model_continuous <- function(CALL, QUERY){
       formula_vars <- QUERY$SUBFOLDER_INFO$ENV_VAR %>% paste(collapse = " + ")
     } else {
       # GAM requires spline terms
-      formula_vars <- paste0("s(", QUERY$SUBFOLDER_INFO$ENV_VAR %>% paste(collapse = ", k = 3) + s("), ", k = 3)")
+      # [SP 2026-12-07] Features with <= 5 unique values (binary / categorical) enter as linear terms:
+      # mgcv needs at least k distinct values for s(x, k = 3) (binary features stop it with an error);
+      # the same <= 5 threshold as in query_check() (06) is used.
+      n_unique <- sapply(QUERY$SUBFOLDER_INFO$ENV_VAR, function(v) length(unique(QUERY$X[[v]])))
+      smooth_vars <- QUERY$SUBFOLDER_INFO$ENV_VAR[n_unique > 5]
+      linear_vars <- QUERY$SUBFOLDER_INFO$ENV_VAR[n_unique <= 5]
+      formula_vars <- c(if(length(smooth_vars) > 0) paste0("s(", smooth_vars, ", k = 3)"), linear_vars) %>%
+        paste(collapse = " + ")
     }
     formula <- paste0("measurementvalue ~ ", formula_vars) %>% as.formula()
     

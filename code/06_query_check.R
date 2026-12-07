@@ -126,7 +126,13 @@ query_check <- function(FOLDER_NAME = NULL,
     
     # --- 5.2. Filter out features with unique values
     # 5 unique values are the threshold for the RFE warning later, we use this one.
-    features <- features[, apply(features, 2, function(x) length(unique(x))) > 5]
+    # [SP 2026-12-07] Features with 2 to 5 unique values (binary / categorical, e.g. a region mask or
+    # one-hot classes) are set aside instead of dropped: a Pearson correlation is not meaningful for
+    # them. They skip the correlation clustering and are added back to ENV_VAR in 5.6 (the RFE still
+    # evaluates them). Constant features were already removed by the univariate check.
+    n_unique <- apply(features, 2, function(x) length(unique(x)))
+    low_card <- names(features)[n_unique > 1 & n_unique <= 5]
+    features <- features[, n_unique > 5]
     
     # --- 5.2. Compute correlation, cluster and cut multicollinear features
     features_group <- cor(features, method = "pearson") # Compute correlation
@@ -164,7 +170,11 @@ query_check <- function(FOLDER_NAME = NULL,
     dev.off()
     
     # --- 5.6. Update ENV_VAR
-    QUERY$SUBFOLDER_INFO$ENV_VAR <- cor_to_keep
+    # [SP 2026-12-07] with the low-cardinality features set aside in 5.2
+    if(length(low_card) > 0){
+      message(paste("--- ENV_COR: keeping low-cardinality (categorical) features without correlation check:", low_card, "\n"))
+    }
+    QUERY$SUBFOLDER_INFO$ENV_VAR <- c(cor_to_keep, low_card)
   } # END if env_cor TRUE
   
   # # --- 6. RFE (recursive feature elimination) importance analysis
@@ -176,6 +186,7 @@ query_check <- function(FOLDER_NAME = NULL,
       # --- 6.1. Initialize data and control parameters
       # Input dataframe with target and features bind together
       rfe_df <- cbind(QUERY$Y, QUERY$X[,QUERY$SUBFOLDER_INFO$ENV_VAR])
+      n_feat <- ncol(rfe_df) - 1 # [SP 2026-12-07] number of features entering the RFE (used in the plot)
       
       # Modify rfFuncs : we modify the selectSize code to use pickSizeBest instead of a 1.5 tolerance around the best
       rfFuncs$selectSize <- function(...) pickSizeBest(...) # modify functions
@@ -221,7 +232,7 @@ query_check <- function(FOLDER_NAME = NULL,
       boxplot(rfe_vip$Overall ~ rfe_vip$var,
               main = paste("ENVIRONMENTAL PREDICTORS \n A-priori importance for ID:", SUBFOLDER_NAME),
               xlab = "", ylab = "", axes = FALSE, outline = FALSE, horizontal = TRUE,
-              col = c(rep("#1F867B", id), rep("gold", ncol(features)-id)), cex.main = 0.7, cex.lab = 0.7, cex.axis = 0.7)
+              col = c(rep("#1F867B", id), rep("gold", n_feat-id)), cex.main = 0.7, cex.lab = 0.7, cex.axis = 0.7)
       axis(side = 4, at = 1:length(levels(rfe_vip$var)), labels = levels(rfe_vip$var), las = 2, cex.axis = 0.6)
       axis(side = 1, at = c(seq(0, 15, 5), seq(0, 100, 20)), labels = c(seq(0, 15, 5), seq(0, 100, 20)), cex.axis = 0.7)
       title(xlab = "Estimated importance (%)", line = 2, cex.lab = 0.7)
@@ -231,7 +242,7 @@ query_check <- function(FOLDER_NAME = NULL,
       # --- Number of variables
       par(mar = c(6,3,2,15))
       plot(rfe_fit$results$RMSE, rfe_fit$results$Variables, pch = 21, cex = 2, cex.axis = 0.7, cex.main = 0.7, cex.lab = 0.7,
-           bg = c(rep("#1F867B", id), rep("gold", ncol(features)-id)), col = "black",
+           bg = c(rep("#1F867B", id), rep("gold", n_feat-id)), col = "black",
            main = paste("ENVIRONMENTAL PREDICTORS \n Optimal number for ID:", SUBFOLDER_NAME),
            ylab = "", xlab = "")
       axis(side = 4, at = 1:length(levels(rfe_vip$var)), labels = levels(rfe_vip$var), las = 2, cex.axis = 0.6)

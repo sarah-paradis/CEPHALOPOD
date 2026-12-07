@@ -179,8 +179,13 @@ query_check <- function(FOLDER_NAME = NULL,
       
       # Modify rfFuncs : we modify the selectSize code to use pickSizeBest instead of a 1.5 tolerance around the best
       rfFuncs$selectSize <- function(...) pickSizeBest(...) # modify functions
+      # [SP 2026-11-19] Use kNNDM folds (feature space) for the RFE if enabled with knndm_setup()
+      # (see function/spatial_folds.R). Without it, rfe_index is NULL and caret uses its random 5-fold CV as upstream.
+      rfe_index <- if(!is.null(CALL$KNNDM)) knndm_rfe_index(QUERY, CALL,
+                     PDF_PATH = paste0(project_wd, "/output/", FOLDER_NAME, "/", SUBFOLDER_NAME, "/02b_knndm_rfe.pdf")) else NULL
       rfe_control <- rfeControl(functions=rfFuncs, 
-                                method="cv", number=5, rerank = FALSE) # assign to the RFE setup
+                                method="cv", number=5, rerank = FALSE, # assign to the RFE setup
+                                index = rfe_index$indx_train, indexOut = rfe_index$indx_test)
       
       # --- 6.2. Run the RFE algorithm
       message(paste(Sys.time(), "--- RFE : Fitting the Recursive Feature Exclusion algorithm \n"))

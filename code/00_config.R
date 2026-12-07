@@ -28,6 +28,7 @@ if(!require("DALEXtra")){install.packages("DALEXtra")}
 if(!require("parallel")){install.packages("parallel")}
 if(!require("caret")){install.packages("caret")}
 if(!require("xgboost")){install.packages("xgboost")}
+if(!require("CAST")){install.packages("CAST")} # kNNDM folds (function/spatial_folds.R)
 
 # --- 2.3. Data table opening and storage
 # if(!require("RPostgreSQL")){install.packages("RPostgreSQL")} # MATOU & ATLANTECO
@@ -119,6 +120,7 @@ source("./function/get_cell_neighbors.R")
 source("./function/regrid_env.R")
 source("./function/memory_cleanup.R")
 source("./function/CEPHALOPOD_to_netcdf.R")
+source("./function/spatial_folds.R")
 
 # --- Data specific parameters
 

@@ -66,10 +66,17 @@ model_continuous <- function(CALL, QUERY){
     
     # --- 2.6. Run the model on same cross validation splits
     # We have one fit per cross validation saved in a list, to be passed to further steps
-    final_fit <- lapply(seq_along(QUERY$FOLDS$resample_folds), function(x){
-      out <- final_wf %>% last_fit(QUERY$FOLDS$resample_split$splits[[x]])
-      return(out)
-    }) # loop over the same cross validation folds
+    # [SP 2026-11-19] Nested CV if enabled with knndm_setup(NESTED = TRUE) (see function/spatial_folds.R):
+    # each outer fold is re-tuned on its own training part before predicting its test part.
+    # final_wf (tuned on all folds, as upstream) is still the one used for the projections.
+    if(isTRUE(QUERY$CV$NESTED)){
+      final_fit <- knndm_nested_last_fit(model_wf, MODEL[[model_name[i]]][["model_grid"]], QUERY)
+    } else {
+      final_fit <- lapply(seq_along(QUERY$FOLDS$resample_folds), function(x){
+        out <- final_wf %>% last_fit(QUERY$FOLDS$resample_split$splits[[x]])
+        return(out)
+      }) # loop over the same cross validation folds
+    }
     
     MODEL[[model_name[i]]][["final_wf"]] <- final_wf
     MODEL[[model_name[i]]][["final_fit"]] <- final_fit

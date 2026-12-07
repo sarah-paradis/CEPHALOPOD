@@ -9,7 +9,18 @@ if(!require("devtools")){install.packages("devtools")}
 if(!require("abind")){install.packages("abind")}
 
 # --- 2.2. Tidy environment-related
-if(!require("tidyverse")){install.packages("tidyverse")}
+# if(!require("tidyverse")){install.packages("tidyverse")}
+# Have to load it this way otherwise crash tidy terra shit
+library(ggplot2)
+library(tidyr)
+library(readr)
+library(purrr)
+library(tibble)
+library(stringr)
+library(forcats)
+library(dplyr)
+library(terra)
+
 if(!require("tidymodels")){install.packages("tidymodels")}
 if(!require("DALEX")){install.packages("DALEX")}
 if(!require("DALEXtra")){install.packages("DALEXtra")}
@@ -23,7 +34,7 @@ if(!require("feather")){install.packages("feather")}
 if(!require("vroom")){install.packages("vroom")}
 
 # --- 2.4. Spatial data and object
-if(!require("terra")){install.packages("terra")}
+# if(!require("terra")){install.packages("terra")}
 if(!require("predicts")){install.packages("predicts")}
 if(!require("virtualspecies")){install.packages("virtualspecies")}
 if(!require("ncdf4")){install.packages("ncdf4")}

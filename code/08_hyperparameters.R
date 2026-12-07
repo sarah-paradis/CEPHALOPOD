@@ -104,7 +104,7 @@ hyperparameter <- function(FOLDER_NAME = NULL){
   # --- 2.5.2. Define the grid according to built in functions
   HP$BRT$model_grid <- grid_regular(min_n(range = c(2, 20)),
                                     tree_depth(range = c(3, 10)),
-                                    learn_rate(range = c(1e-1, 1e-3)),
+                                    learn_rate(range = c(-3, -1)),  # log10 scale in dials >= ~1.1: 1e-3 .. 1e-1
                                     levels = CALL$LEVELS)
   
   # --- 2.6. SUPPORT VECTOR MACHINE

@@ -29,8 +29,8 @@ if(!require("caret")){install.packages("caret")}
 if(!require("xgboost")){install.packages("xgboost")}
 
 # --- 2.3. Data table opening and storage
-if(!require("RPostgreSQL")){install.packages("RPostgreSQL")} # MATOU & ATLANTECO
-if(!require("feather")){install.packages("feather")}
+# if(!require("RPostgreSQL")){install.packages("RPostgreSQL")} # MATOU & ATLANTECO
+# if(!require("feather")){install.packages("feather")}
 if(!require("vroom")){install.packages("vroom")}
 
 # --- 2.4. Spatial data and object

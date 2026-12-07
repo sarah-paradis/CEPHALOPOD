@@ -20,8 +20,11 @@
 #' triggered. Either "presence_only", "continuous" or "proportions".
 #' 
 #' @param ENV_VAR A list of .nc filenames to extract the environmental features from.
-#' @param ENV_PATH A string or vector indicating the path to the root directory where 
+#' @param ENV_PATH A string or vector indicating the path to the root directory where
 #' the .nc files are located.
+#' @param STATIC Boolean - if TRUE the predictors have no time dimension, so a single
+#' environmental stack is built instead of 12 identical monthly ones. Use for static
+#' targets (e.g. marine-sediment properties) with a constant month in the target data.
 #' 
 #' @param METHOD_PA Method for generating pseudo-absences: "mindist", "cumdist", 
 #' or "density".
@@ -79,6 +82,7 @@ run_init <- function(FOLDER_NAME = "test_run",
                      DATA_TYPE = NULL,
                      ENV_VAR = NULL,
                      ENV_PATH = "/net/meso/work/nknecht/Masterarbeit/General_Pipeline/Data/environmental_climatologies",
+                     STATIC = FALSE,
                      METHOD_PA = "density",
                      NB_PA = NULL,
                      PER_RANDOM = 0.25,
@@ -216,11 +220,16 @@ run_init <- function(FOLDER_NAME = "test_run",
   # --- 5.3. Provide a list per month, containing raster stack of all variables
   # Also plot the native predictor distribution for each variable
   
-  ENV_DATA <- vector("list", 12)
+  # STATIC = TRUE: predictors have no time axis, so every month would be identical.
+  # Build ONE stack instead of 12 (downstream code indexes ENV_DATA by month and
+  # loops seq_along(ENV_DATA); a length-1 list works for a constant-month target).
+  n_months <- if (isTRUE(STATIC)) 1L else 12L
+
+  ENV_DATA <- vector("list", n_months)
   pdf(paste0(project_wd, "/output/", FOLDER_NAME, "/Available_predictors.pdf"))
   par(mfrow = c(4,2), oma = c(0,0,2,0))
-  
-  for (m in 1:12) {
+
+  for (m in seq_len(n_months)) {
     # --- 5.3.1. Extract data from the .nc files using nc_to_raster (now with terra)
     stack_month <- lapply(list_nc[str_detect(list_nc,paste(ENV_VAR,collapse="|"))], 
                           function(x) {
@@ -262,11 +271,15 @@ run_init <- function(FOLDER_NAME = "test_run",
   
   # --- 5.4. Synchronize NAs across months
   # --- 5.4.1. Extract the base layer (first raster of each month)
-  base_r <- lapply(ENV_DATA, function(x) x[[1]]) %>% 
-    rast() %>% 
-    synchroniseNA() %>% 
-    .[[1]]
-  
+  if (n_months > 1) {
+    base_r <- lapply(ENV_DATA, function(x) x[[1]]) %>%
+      rast() %>%
+      synchroniseNA() %>%
+      .[[1]]
+  } else {
+    base_r <- ENV_DATA[[1]][[1]]   # nothing to sync across months
+  }
+
   # Normalize base raster to be used for NA alignment
   base_r <- base_r / base_r
   
@@ -294,6 +307,7 @@ run_init <- function(FOLDER_NAME = "test_run",
   CALL[["FAST"]] <- FAST
   CALL[["ENV_VAR"]] <- ENV_VAR
   CALL[["ENV_PATH"]] <- ENV_PATH
+  CALL[["STATIC"]] <- STATIC
   CALL[["NB_PA"]] <- NB_PA
   CALL[["PER_RANDOM"]] <- PER_RANDOM
   CALL[["BACKGROUND_FILTER"]] <- BACKGROUND_FILTER

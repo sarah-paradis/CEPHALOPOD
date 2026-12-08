@@ -29,6 +29,7 @@ git diff main...marine-sediments             # all changes against upstream
 | 8 | `code/09b_model_continuous.R` | Nested cross-validation with kNNDM folds | feature |
 | 9 | `code/06_query_check.R`, `code/09b_model_continuous.R` | Binary / categorical features are kept (linear terms in the GAM) | bug fix |
 | 10 | `code/02_run_init.R` | NA mask of the environmental stack: `x * 0 + 1` instead of `x / x` | bug fix |
+| 11 | `code/04_query_env.R` | Nearest valid cell of a sample searched within a 500 km window, not over the whole grid | speed |
 
 Changes 3, 7 and 8 are switched off by default: without `STATIC = TRUE` and `knndm_setup()` the pipeline behaves
 as upstream.
@@ -166,3 +167,19 @@ kept only the Arctic:
 
 A continuous predictor that is exactly 0 in some cells (e.g. depth 0 at the coast) lost those cells in the same
 way. The mask is now `base_r * 0 + 1`: 1 where the first predictor has a value, NA where it has none.
+
+## 11. Nearest valid cell searched within 500 km
+
+`query_env()` (section 5) moves a sample whose cell has no predictor data to the nearest cell with data within 500 km
+(or drops it). It did so with `terra::distance()` from the sample to every cell of the grid: about 10 s per sample
+on the 0.05° grid (7200 × 3600 cells). OC alone has 466 such samples, so about 80 min per run.
+
+The search now covers only a window that holds every cell within 500 km:
+- the window spans 510 km on a sphere of radius 6371 km, plus 2 cells; the margin covers the ellipsoid that
+  `terra::distance()` uses;
+- it widens in longitude towards the poles, and covers all longitudes where it reaches a pole;
+- it is split in two at the dateline.
+
+Inside the window the code is the same (`terra::distance()`, cells without data and beyond 500 km excluded, first
+nearest cell), so the result is the same. Tested against the old code on real OC samples and on edge cases
+(dateline, near the poles, far inland): same cells and the same samples dropped.

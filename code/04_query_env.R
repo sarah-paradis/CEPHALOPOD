@@ -82,15 +82,37 @@ query_env <- function(FOLDER_NAME = NULL, SUBFOLDER_NAME = NULL) {
     
     # If any NA values, find the nearest non-NA cell
     if (is.na(sum(env_values))) {
-      r_dist <- terra::distance(features[[1]], 
-                                terra::vect(xy, geom = c("decimallongitude", "decimallatitude"), crs="+proj=longlat +datum=WGS84"))  # Distance to points
-      non_na_mask <- !is.na(terra::values(features[[1]]))
-      r_dist[!non_na_mask] <- NA  # Exclude areas with NA values
-      r_dist[r_dist > 500e3] <- NA
-      
-      if (any(!is.na(terra::values(r_dist)))) {
-        nearest_idx <- where.min(r_dist) # Find the nearest valid cell
-        env_values <- terra::extract(features, nearest_idx[1,2]) # Extract from the first min cell ID
+      # [SP 2026-12-08] Search only the cells that can lie within 500 km of the sample, not the whole grid
+      # (same nearest cell; ~10 s -> well under 1 s per sample on a 0.05 deg grid). The window spans 510 km
+      # (sphere, R = 6371 km; the margin covers the ellipsoid) plus 2 cells, and is split at the dateline.
+      # (Before: terra::distance() over the whole grid, then cells > 500 km set to NA.)
+      pt <- terra::vect(xy, geom = c("decimallongitude", "decimallatitude"), crs = "+proj=longlat +datum=WGS84")
+      lon0 <- xy$decimallongitude; lat0 <- xy$decimallatitude
+      ang <- 510 / 6371                                                  # radians
+      dlat <- ang * 180 / pi + 2 * res
+      dlon <- if (sin(ang) >= cos((abs(lat0) + dlat) * pi / 180)) 180 else   # window reaches a pole
+        asin(sin(ang) / cos((abs(lat0) + dlat) * pi / 180)) * 180 / pi + 2 * res
+      fe <- as.vector(terra::ext(features))                             # xmin, xmax, ymin, ymax
+      wins <- if (dlon >= 180) list(c(fe[["xmin"]], fe[["xmax"]])) else
+        if (lon0 - dlon < fe[["xmin"]]) list(c(lon0 - dlon + 360, fe[["xmax"]]), c(fe[["xmin"]], lon0 + dlon)) else
+          if (lon0 + dlon > fe[["xmax"]]) list(c(lon0 - dlon, fe[["xmax"]]), c(fe[["xmin"]], lon0 + dlon - 360)) else
+            list(c(lon0 - dlon, lon0 + dlon))
+      best <- NULL
+      for (w in wins) {
+        win <- terra::ext(max(w[1], fe[["xmin"]]), min(w[2], fe[["xmax"]]), max(lat0 - dlat, fe[["ymin"]]), min(lat0 + dlat, fe[["ymax"]]))
+        f_win <- terra::crop(features[[1]], win, snap = "out")
+        if (all(is.na(terra::values(f_win)))) next
+        r_dist <- terra::distance(f_win, pt)                            # distance to the sample (m)
+        r_dist[is.na(f_win)] <- NA                                      # exclude cells without data
+        r_dist[r_dist > 500e3] <- NA
+        if (all(is.na(terra::values(r_dist)))) next
+        m <- terra::where.min(r_dist)                                   # first nearest cell of the window
+        if (is.null(best) || m[1, 3] < best$d)
+          best <- list(d = m[1, 3], cell = terra::cellFromXY(features, terra::xyFromCell(r_dist, m[1, 2])))
+      }
+
+      if (!is.null(best)) {
+        env_values <- terra::extract(features, best$cell) # Extract from the nearest cell
       } else {
         to_remove <- c(to_remove, j)  # Mark row for removal if too far inland
       }

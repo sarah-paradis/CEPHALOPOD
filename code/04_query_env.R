@@ -81,14 +81,18 @@ query_env <- function(FOLDER_NAME = NULL, SUBFOLDER_NAME = NULL) {
     env_values <- terra::extract(features, xy)[-1]
     
     # If any NA values, find the nearest non-NA cell
-    if (is.na(sum(env_values))) {
-      # [SP 2026-12-08] Search only the cells that can lie within 500 km of the sample, not the whole grid
-      # (same nearest cell; ~10 s -> well under 1 s per sample on a 0.05 deg grid). The window spans 510 km
-      # (sphere, R = 6371 km; the margin covers the ellipsoid) plus 2 cells, and is split at the dateline.
+    # [SP 2026-12-08] Search distance from run_init(NA_SEARCH_KM = ); 0 = drop the sample (500 before)
+    max_km <- if (is.null(CALL$NA_SEARCH_KM)) 500 else CALL$NA_SEARCH_KM
+    if (is.na(sum(env_values)) && max_km <= 0) {
+      to_remove <- c(to_remove, j)  # Mark row for removal: no predictor data at the sample
+    } else if (is.na(sum(env_values))) {
+      # [SP 2026-12-08] Search only the cells that can lie within max_km of the sample, not the whole grid
+      # (same nearest cell; ~10 s -> well under 1 s per sample on a 0.05 deg grid). The window spans 1.02 x
+      # max_km (sphere, R = 6371 km; the margin covers the ellipsoid) plus 2 cells, and is split at the dateline.
       # (Before: terra::distance() over the whole grid, then cells > 500 km set to NA.)
       pt <- terra::vect(xy, geom = c("decimallongitude", "decimallatitude"), crs = "+proj=longlat +datum=WGS84")
       lon0 <- xy$decimallongitude; lat0 <- xy$decimallatitude
-      ang <- 510 / 6371                                                  # radians
+      ang <- 1.02 * max_km / 6371                                        # radians
       dlat <- ang * 180 / pi + 2 * res
       dlon <- if (sin(ang) >= cos((abs(lat0) + dlat) * pi / 180)) 180 else   # window reaches a pole
         asin(sin(ang) / cos((abs(lat0) + dlat) * pi / 180)) * 180 / pi + 2 * res
@@ -104,7 +108,7 @@ query_env <- function(FOLDER_NAME = NULL, SUBFOLDER_NAME = NULL) {
         if (all(is.na(terra::values(f_win)))) next
         r_dist <- terra::distance(f_win, pt)                            # distance to the sample (m)
         r_dist[is.na(f_win)] <- NA                                      # exclude cells without data
-        r_dist[r_dist > 500e3] <- NA
+        r_dist[r_dist > max_km * 1e3] <- NA
         if (all(is.na(terra::values(r_dist)))) next
         m <- terra::where.min(r_dist)                                   # first nearest cell of the window
         if (is.null(best) || m[1, 3] < best$d)

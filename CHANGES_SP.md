@@ -30,8 +30,9 @@ git diff main...marine-sediments             # all changes against upstream
 | 9 | `code/06_query_check.R`, `code/09b_model_continuous.R` | Binary / categorical features are kept (linear terms in the GAM) | bug fix |
 | 10 | `code/02_run_init.R` | NA mask of the environmental stack: `x * 0 + 1` instead of `x / x` | bug fix |
 | 11 | `code/04_query_env.R` | Nearest valid cell of a sample searched within a 500 km window, not over the whole grid | speed |
+| 12 | `code/02_run_init.R`, `code/04_query_env.R` | New `NA_SEARCH_KM` argument: how far a sample without predictor data may be moved (0 = dropped) | feature |
 
-Changes 3, 7 and 8 are switched off by default: without `STATIC = TRUE` and `knndm_setup()` the pipeline behaves
+Changes 3, 7, 8 and 12 are switched off by default: without `STATIC = TRUE` and `knndm_setup()` the pipeline behaves
 as upstream.
 
 ---
@@ -183,3 +184,20 @@ The search now covers only a window that holds every cell within 500 km:
 Inside the window the code is the same (`terra::distance()`, cells without data and beyond 500 km excluded, first
 nearest cell), so the result is the same. Tested against the old code on real OC samples and on edge cases
 (dateline, near the poles, far inland): same cells and the same samples dropped.
+
+## 12. `NA_SEARCH_KM`: how far a sample without predictor data may be moved
+
+New argument of `run_init()`, `NA_SEARCH_KM = 500`, stored in `CALL$NA_SEARCH_KM`. `query_env()` uses it for the
+search of change 11:
+- a sample whose cell has no predictor data takes the values of the nearest cell with data within `NA_SEARCH_KM`;
+- beyond that distance the sample is dropped;
+- with `NA_SEARCH_KM = 0`, every such sample is dropped.
+
+Upstream behaves as with 500 km, the default; a `CALL` saved without the field also gets 500.
+
+For sediment targets a sample off the grid is mostly in an estuary, a fjord, a lagoon or on the coastline, where
+the target behaves differently from the nearest open-water cell. The marine-sediment masters use 0, so CEPHALOPOD
+models the same samples as the family screening (e.g. SAR: 1,619 of 1,708). Tested with SAR:
+- 0 drops all 89 samples without data and keeps every other sample;
+- 10 km drops the 28 samples farther than that;
+- 500 km, and a missing field, give the same result as before.

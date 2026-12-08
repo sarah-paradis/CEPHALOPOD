@@ -26,6 +26,10 @@
 #' environmental stack is built instead of 12 identical monthly ones. Use for static
 #' targets (e.g. marine-sediment properties) with a constant month in the target data.
 #' 
+#' @param NA_SEARCH_KM Numeric (km). A sample whose grid cell has no predictor data takes the values of
+#' the nearest cell with data within this distance (query_env); beyond it the sample is dropped. 0 drops
+#' every such sample. Default 500, as upstream.
+#' 
 #' @param METHOD_PA Method for generating pseudo-absences: "mindist", "cumdist", 
 #' or "density".
 #' @param NB_PA The number of pseudo-absences to generate.
@@ -83,6 +87,7 @@ run_init <- function(FOLDER_NAME = "test_run",
                      ENV_VAR = NULL,
                      ENV_PATH = "/net/meso/work/nknecht/Masterarbeit/General_Pipeline/Data/environmental_climatologies",
                      STATIC = FALSE,
+                     NA_SEARCH_KM = 500,
                      METHOD_PA = "density",
                      NB_PA = NULL,
                      PER_RANDOM = 0.25,
@@ -310,6 +315,7 @@ run_init <- function(FOLDER_NAME = "test_run",
   CALL[["ENV_VAR"]] <- ENV_VAR
   CALL[["ENV_PATH"]] <- ENV_PATH
   CALL[["STATIC"]] <- STATIC
+  CALL[["NA_SEARCH_KM"]] <- NA_SEARCH_KM
   CALL[["NB_PA"]] <- NB_PA
   CALL[["PER_RANDOM"]] <- PER_RANDOM
   CALL[["BACKGROUND_FILTER"]] <- BACKGROUND_FILTER

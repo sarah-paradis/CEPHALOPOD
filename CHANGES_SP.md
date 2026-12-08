@@ -28,6 +28,7 @@ git diff main...marine-sediments             # all changes against upstream
 | 7 | `function/spatial_folds.R`, `code/00_config.R`, `code/06_query_check.R` | kNNDM spatial folds; used for the RFE | feature |
 | 8 | `code/09b_model_continuous.R` | Nested cross-validation with kNNDM folds | feature |
 | 9 | `code/06_query_check.R`, `code/09b_model_continuous.R` | Binary / categorical features are kept (linear terms in the GAM) | bug fix |
+| 10 | `code/02_run_init.R` | NA mask of the environmental stack: `x * 0 + 1` instead of `x / x` | bug fix |
 
 Changes 3, 7 and 8 are switched off by default: without `STATIC = TRUE` and `knndm_setup()` the pipeline behaves
 as upstream.
@@ -152,3 +153,16 @@ hyperparameters) is not re-tuned. Each outer fold's hyperparameters are written 
   freedom". The other models (GLM, RF, BRT, SVM and MLP with `step_normalize()`) accept 0/1 features;
 - the RFE plot counts its features from the RFE data (`n_feat`) instead of `ncol(features)` of the correlation
   step, which no longer matches `ENV_VAR` (and does not exist when `ENV_COR` is not set).
+
+## 10. NA mask of the environmental stack
+
+`run_init()` (section 5.4) aligns the NA cells of the environmental stack with a mask made from the first predictor
+of the stack, `base_r <- base_r / base_r`, and multiplies every layer by it. Where that predictor is 0 the division
+gives NaN, which terra treats as NA, so every predictor became NA in those cells. The first predictor is the first
+`.nc` file in alphabetical order. With a 0/1 region mask first (`arctic_*`, 0 over ~85 % of the ocean), the stack
+kept only the Arctic:
+- `query_env()` moved every other sample to the nearest valid cell within 500 km (an Arctic cell) or dropped it;
+- the projections covered the Arctic only.
+
+A continuous predictor that is exactly 0 in some cells (e.g. depth 0 at the coast) lost those cells in the same
+way. The mask is now `base_r * 0 + 1`: 1 where the first predictor has a value, NA where it has none.

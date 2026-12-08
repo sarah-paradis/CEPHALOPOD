@@ -281,7 +281,9 @@ run_init <- function(FOLDER_NAME = "test_run",
   }
 
   # Normalize base raster to be used for NA alignment
-  base_r <- base_r / base_r
+  # [SP 2026-12-08] 1 where the base layer has data, NA elsewhere. base_r / base_r was NaN (= NA in terra)
+  # wherever the first predictor is 0 (e.g. a 0/1 region mask), which blanked every predictor there.
+  base_r <- base_r * 0 + 1
   
   # --- 5.4.2. Multiply each monthly stack by the base raster to align NAs
   ENV_DATA <- lapply(ENV_DATA, function(x) {

@@ -196,8 +196,9 @@ search of change 11:
 Upstream behaves as with 500 km, the default; a `CALL` saved without the field also gets 500.
 
 For sediment targets a sample off the grid is mostly in an estuary, a fjord, a lagoon or on the coastline, where
-the target behaves differently from the nearest open-water cell. The marine-sediment masters use 0, so CEPHALOPOD
-models the same samples as the family screening (e.g. SAR: 1,619 of 1,708). Tested with SAR:
+the target behaves differently from the nearest open-water cell. The marine-sediment masters use 5 km: a sample
+keeps the values of a cell with data only if that cell's centre is within 5 km (SAR: 37 of the 89 samples without
+data kept, 52 dropped). Tested with SAR:
 - 0 drops all 89 samples without data and keeps every other sample;
-- 10 km drops the 28 samples farther than that;
+- 5 km drops 52 samples and 10 km drops 28, the samples farther than that;
 - 500 km, and a missing field, give the same result as before.
